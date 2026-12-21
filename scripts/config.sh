@@ -38,9 +38,11 @@ unset _line _key _value CONFIG_FILE
 MODEL_ID="${MODEL_ID:-meta-models/Muse-Glimmer-1.5-30B}"
 MODEL_REVISION="${MODEL_REVISION:-4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa}"
 
-# dflash2 uses the official external DFlash-2 drafter (recommended default); the
-# checkpoint has no built-in MTP head. 0 disables speculative drafting.
-DRAFTS="${DRAFTS:-dflash2}"
+# The checkpoint has no built-in MTP head. dflash2 (the official DFlash-2
+# drafter) is currently broken on the pinned engine: the drafter's GEMM shapes
+# fail the cuBLASLt heuristic on GB10, so every drafted request ends with
+# CublasFailed. The default is plain decode until a TensorFold update fixes it.
+DRAFTS="${DRAFTS:-0}"
 DRAFTER_ID="${DRAFTER_ID:-meta-models/Muse-Glimmer-1.5-30B-assistant}"
 DRAFTER_REVISION="${DRAFTER_REVISION:-f8417c127ef82fd30337acd210ea2a89c9f9f65c}"
 

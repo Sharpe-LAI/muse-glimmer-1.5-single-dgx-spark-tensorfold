@@ -47,7 +47,7 @@ DEFAULT_CONFIG_PATH = REPO_ROOT / "model-config.env"
 # room for context. Contexts are swept per parallel level (x1..x4) to expose that
 # tradeoff and show the largest context that still fits at each concurrency.
 _PROMPT_CACHE_GIB = 16.0
-_DRAFTS = "dflash2"
+_DRAFTS = "0"
 _CONTEXTS_BY_PARALLEL = {
     1: (1048576, 524288, 262144, 131072, 65536),
     2: (524288, 262144, 131072),

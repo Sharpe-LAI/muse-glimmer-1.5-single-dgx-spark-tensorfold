@@ -13,6 +13,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+## [1.0.3] - 2026-12-22
+
+### Changed
+
+- `DRAFTS` now defaults to `0` (plain decode). DFlash-2 drafting is broken on
+  the pinned TensorFold engine: the drafter's GEMM shapes fail
+  `cublasLtMatmulAlgoGetHeuristic` with `CUBLAS_STATUS_INTERNAL_ERROR` on
+  GB10/SM12.1, so every drafted request ends with `CublasFailed` (verified on a
+  DGX Spark: `DRAFTS=0` serves chats; `DRAFTS=dflash2` fails every request).
+  Re-enable with `DRAFTS=dflash2` once a TensorFold update fixes it. The
+  drafter weights are no longer downloaded by default.
+
 ## [1.0.2] - 2026-12-21
 
 ### Changed

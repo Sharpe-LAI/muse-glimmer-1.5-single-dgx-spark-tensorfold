@@ -12,12 +12,13 @@ validation. Model weights are downloaded at runtime and are never stored in Git.
 > **Compatibility note.** The model card notes that native Muse Glimmer 1.5 support is
 > still landing in upstream engines. This recipe instead uses TensorFold's dedicated
 > `muse_glimmer` CUDA family at the pinned commit below — a community integration, not an
-> official Meta or NVIDIA support statement. The checkpoint has no built-in MTP head;
-> drafting uses the official DFlash-2 assistant drafter
-> (`meta-models/Muse-Glimmer-1.5-30B-assistant`), which requires the pinned TensorFold
-> commit below — earlier commits refuse `--drafter` for this model. Muse Glimmer 1.5 is a
-> multimodal model (text, image, and video input); this recipe serves the text API by
-> default.
+> official Meta or NVIDIA support statement. The checkpoint has no built-in MTP head. The
+> official DFlash-2 assistant drafter (`meta-models/Muse-Glimmer-1.5-30B-assistant`) is
+> **currently broken on the pinned engine**: the drafter's GEMM shapes fail the cuBLASLt
+> heuristic on GB10, so every drafted request ends with `CublasFailed`. This recipe
+> therefore defaults to plain decode (`DRAFTS=0`); re-enable drafting with `DRAFTS=dflash2`
+> once a TensorFold update fixes it. Muse Glimmer 1.5 is a multimodal model (text, image,
+> and video input); this recipe serves the text API by default.
 
 ## Contents
 
@@ -107,7 +108,7 @@ Select another file explicitly with `MODEL_CONFIG=/path/to/file ./start.sh`.
 |---|---|---|
 | `MODEL_ID` | `meta-models/Muse-Glimmer-1.5-30B` | Official Muse Glimmer 1.5 checkpoint (BF16). |
 | `MODEL_REVISION` | `4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa` | Pinned snapshot; empty follows cached `main`. |
-| `DRAFTS` | `dflash2` | `dflash2` official DFlash-2 drafter · `0` none. No built-in MTP head. |
+| `DRAFTS` | `0` | `0` plain decode (default — DFlash-2 drafting is broken on the pinned engine) · `dflash2` official DFlash-2 drafter. No built-in MTP head. |
 | `DRAFTER_ID` | `meta-models/Muse-Glimmer-1.5-30B-assistant` | Only used with `DRAFTS=dflash2`. |
 | `DRAFTER_REVISION` | `f8417c127ef82fd30337acd210ea2a89c9f9f65c` | Pinned DFlash-2 assistant snapshot. |
 | `HOST` | `0.0.0.0` | Non-loopback bind requires an API key; use `127.0.0.1` for local-only. |
@@ -190,7 +191,7 @@ values win:
 ./start.sh restart --context 262144
 ./start.sh restart --parallel 2 --prompt-cache-gib 8
 DRAFTS=0 ./start.sh restart                 # disable speculative drafting
-DRAFTS=dflash2 ./start.sh restart           # official DFlash-2 drafter (default)
+DRAFTS=dflash2 ./start.sh restart           # official DFlash-2 drafter (currently broken on the pinned engine)
 FOREGROUND=1 ./start.sh                     # follow logs in the foreground
 DRY_RUN=1 ./start.sh --context 65536        # print the Docker command only
 ```
@@ -327,7 +328,7 @@ Decode (Muse Glimmer 1.5 30B · tensorfold DFlash-2 on, Python · temp 1 · thin
 ```
 
 - `--drafts on|off|both` selects TensorFold DFlash-2 modes (the server must run with
-  `--drafter` for `on`).
+  `--drafter` for `on`). With the default plain-decode server, benchmark with `--drafts off`.
 - `--workloads prose python` selects decode workloads (default both). The Python workload is
   a substantial TTL-cache implementation task with tests, typing, persistence, concurrency,
   and enough detail to generate a long completion.
@@ -439,8 +440,9 @@ docker logs -f muse-glimmer-tf
 - **Server exits during loading:** inspect the last 40 log lines and available memory.
 - **Port already in use:** choose another `PORT` or stop the other service.
 - **API authentication fails:** check `TENSORFOLD_API_KEY` and the generated `API_KEY_FILE`.
-- **DFlash-2 drafting is slow or fails:** use `DRAFTS=0` while diagnosing the dedicated
-  engine build.
+- **DFlash-2 drafting fails (`CublasFailed`, `cublasLtMatmulAlgoGetHeuristic`):** known on
+  the pinned engine — the drafter's GEMM shapes fail the cuBLASLt heuristic on GB10. Keep
+  `DRAFTS=0` (the default) until a TensorFold update fixes it.
 
 ## Versioning
 
