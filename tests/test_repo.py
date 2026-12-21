@@ -260,7 +260,7 @@ class RepositoryTests(unittest.TestCase):
                     "--image",
                     "test-image:latest",
                     "--tf-ref",
-                    "dcb30798b53d3b49da5f5bf829f9460ad80c9dcc",
+                    "ecdbff1842b6fd1237cd0e6583046819b8b02c03",
                     "--tf-sm",
                     "121",
                     "--image-archive",
@@ -298,7 +298,7 @@ if args[:2] == ["image", "inspect"]:
         raise SystemExit(1)
     fmt = args[args.index("-f") + 1]
     if "tf.ref" in fmt:
-        print("dcb30798b53d3b49da5f5bf829f9460ad80c9dcc")
+        print("ecdbff1842b6fd1237cd0e6583046819b8b02c03")
     elif "tf.sm" in fmt:
         print("121")
     raise SystemExit(0)
@@ -387,7 +387,7 @@ raise SystemExit(1)
                     "--image",
                     "test-image:latest",
                     "--tf-ref",
-                    "dcb30798b53d3b49da5f5bf829f9460ad80c9dcc",
+                    "ecdbff1842b6fd1237cd0e6583046819b8b02c03",
                     "--tf-sm",
                     "121",
                     "--image-archive",

@@ -14,8 +14,10 @@ validation. Model weights are downloaded at runtime and are never stored in Git.
 > `muse_glimmer` CUDA family at the pinned commit below — a community integration, not an
 > official Meta or NVIDIA support statement. The checkpoint has no built-in MTP head;
 > drafting uses the official DFlash-2 assistant drafter
-> (`meta-models/Muse-Glimmer-1.5-30B-assistant`). Muse Glimmer 1.5 is a multimodal model
-> (text, image, and video input); this recipe serves the text API by default.
+> (`meta-models/Muse-Glimmer-1.5-30B-assistant`), which requires the pinned TensorFold
+> commit below — earlier commits refuse `--drafter` for this model. Muse Glimmer 1.5 is a
+> multimodal model (text, image, and video input); this recipe serves the text API by
+> default.
 
 ## Contents
 
@@ -136,8 +138,8 @@ Select another file explicitly with `MODEL_CONFIG=/path/to/file ./start.sh`.
 | `STATE_DIR` | `$HOME/.local/state/muse-glimmer-tf` | Locks, generated key, runtime state. |
 | `LOG_DIR` | `$HOME/.cache/tensorfold-muse-glimmer/logs` | Archived container logs. |
 | `CONTAINER_NAME` | `muse-glimmer-tf` | Docker container name. |
-| `IMAGE` | `tensorfold-muse-glimmer:main-dcb3079-sm121` | Docker image name; leave unchanged. |
-| `TF_REF` / `TF_SM` | `dcb30798…` / `121` | Pinned TensorFold commit and CUDA arch. |
+| `IMAGE` | `tensorfold-muse-glimmer:main-ecdbff1-sm121` | Docker image name; leave unchanged. |
+| `TF_REF` / `TF_SM` | `ecdbff18…` / `121` | Pinned TensorFold commit and CUDA arch. |
 | `BASE_IMAGE` | `nvcr.io/nvidia/pytorch:26.07-py3` | NVIDIA base image for the build. |
 
 The full window plus one stream is the requested default. If the Spark runs out of memory,
@@ -225,7 +227,7 @@ scripts/prepare.sh --cache-dir /path/to/cache   # use a non-default HF cache
 ```
 
 The Dockerfile uses `nvcr.io/nvidia/pytorch:26.07-py3` and builds `tensorfold-native`
-from TensorFold commit `dcb30798b53d3b49da5f5bf829f9460ad80c9dcc` with Zig 0.17.0 and
+from TensorFold commit `ecdbff1842b6fd1237cd0e6583046819b8b02c03` with Zig 0.17.0 and
 `nvcc` for SM12.1 (`-Dgpu=spark`, the one-server product build for a GB10). The grammar
 library and notices come from the SHA-256-verified official TensorFold v1.4.7
 linux-aarch64 release. The image contains no model weights.

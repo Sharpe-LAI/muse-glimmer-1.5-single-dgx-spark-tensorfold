@@ -13,6 +13,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+## [1.0.1] - 2026-12-21
+
+### Fixed
+
+- Bumped the pinned TensorFold commit to
+  `ecdbff1842b6fd1237cd0e6583046819b8b02c03`, which adds CUDA DFlash-2 drafter
+  support for Muse Glimmer 1.5. The previous pin (`dcb30798…`) refused
+  `--drafter` with "Muse-Glimmer-1.5-30B on CUDA has no external drafter yet",
+  so the default `DRAFTS=dflash2` configuration could not start. The new pin
+  also carries later Muse Glimmer CUDA fixes (kept-context position offsets,
+  prefill performance). The image tag changes to
+  `tensorfold-muse-glimmer:main-ecdbff1-sm121`; `./start.sh` rebuilds it.
+
 ## [1.0.0] - 2026-12-21
 
 Initial release of the Muse Glimmer 1.5 30B single-DGX-Spark TensorFold recipe, scaffolded
