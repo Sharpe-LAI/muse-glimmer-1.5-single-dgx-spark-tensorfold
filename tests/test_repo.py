@@ -641,10 +641,10 @@ raise SystemExit(1)
             self.assertTrue(state_dir.exists(), "dry run must not remove state")
 
     def test_check_memory_report_marks_and_recommendation(self) -> None:
-        # With a 92 GB target the 1M and 512K contexts must not fit, while the
+        # With a 101 GB target the 1M and 512K contexts must not fit, while the
         # 256K context is the largest that does; it should be recommended.
         result = subprocess.run(
-            [sys.executable, str(ROOT / "scripts/check_memory.py"), "--target-gb", "92", "--no-prompt"],
+            [sys.executable, str(ROOT / "scripts/check_memory.py"), "--target-gb", "101", "--no-prompt"],
             cwd=ROOT,
             capture_output=True,
             text=True,
@@ -673,13 +673,13 @@ raise SystemExit(1)
         # At a target where several concurrency levels fit the same context, the
         # recommendation must pick the lowest concurrency (memory-efficient default).
         result = subprocess.run(
-            [sys.executable, str(ROOT / "scripts/check_memory.py"), "--target-gb", "93", "--no-prompt"],
+            [sys.executable, str(ROOT / "scripts/check_memory.py"), "--target-gb", "102", "--no-prompt"],
             cwd=ROOT,
             capture_output=True,
             text=True,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
-        # 93 GB fits at x1/256K, x2/128K, and x4/64K; the largest fitting context
+        # 102 GB fits at x1/256K, x2/128K, and x4/64K; the largest fitting context
         # is 256K, which only fits at x1, so the recommendation must be x1.
         self.assertIn("Recommended: 256K context, x1", result.stdout)
 
@@ -687,7 +687,7 @@ raise SystemExit(1)
         # The report must vary the prompt-cache budget (8 and 32 GiB) at a fixed
         # context/concurrency, and the 32 GiB cache must not fit at the 1M context.
         result = subprocess.run(
-            [sys.executable, str(ROOT / "scripts/check_memory.py"), "--target-gb", "109", "--no-prompt"],
+            [sys.executable, str(ROOT / "scripts/check_memory.py"), "--target-gb", "120", "--no-prompt"],
             cwd=ROOT,
             capture_output=True,
             text=True,

@@ -18,7 +18,14 @@ import sys
 from pathlib import Path
 
 # Memory model estimates for Muse Glimmer 1.5 30B on TensorFold (GB10 / SM12.1).
-WEIGHTS_GB = 55.5  # resident BF16 checkpoint size estimate (59.6 GB on disk)
+# The estimate mirrors the engine's CUDA stream admission (muse_glimmer
+# cuda_native.zig open): streams fit in the free memory left after the weights,
+# the memory reserve, the prompt-cache budget, the drafter, forward scratch, and
+# startup costs. Calibrated against a Spark whose driver reads ~116 GiB free:
+# at the 1M default context about two concurrent streams fit, which is where
+# the engine refuses higher --parallel values.
+WEIGHTS_GB = 53.0  # resident BF16 text + vision weights (~59.6 GB checkpoint on disk)
+OS_OVERHEAD_GB = 12.0  # driver/OS share of unified memory (128 GB Spark -> ~116 GiB free)
 # KV cache: 52 layers in a [Local, Local, Local, Global] pattern — 39
 # sliding-window layers hold a ring buffer of at most the 2048-token window,
 # 13 full-context layers grow with the context. KV is verbatim BF16 (2 bytes);
@@ -28,7 +35,8 @@ KV_LAYERS_SLIDING = 39
 KV_SLIDING_WINDOW = 2048
 KV_ROW_BYTES = 2 * 128 * 2
 DRAFTER_GB = {"0": 0.0, "dflash2": 5.2}  # official DFlash-2 assistant drafter (5.5 GB)
-RUNTIME_OVERHEAD_GB = 4.0  # CUDA graphs, buffers, allocator
+SCRATCH_GB = 0.3  # forward-chunk scratch (prompt_rows = 1024)
+STARTUP_GB = 3.0  # CUDA graphs, engine buffers, allocator warm-up
 RESERVE_GB = 8.0  # TENSORFOLD_MEMORY_RESERVE_GIB default
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -76,18 +84,22 @@ def estimate_gb(context: int, parallel: int, prompt_cache_gib: float, drafts: st
     drafter_gb = DRAFTER_GB.get(drafts, 0.0)
     total = (
         WEIGHTS_GB
+        + OS_OVERHEAD_GB
         + kv_gb
         + prompt_cache_gib
         + drafter_gb
-        + RUNTIME_OVERHEAD_GB
+        + SCRATCH_GB
+        + STARTUP_GB
         + RESERVE_GB
     )
     return {
         "weights_gb": WEIGHTS_GB,
+        "os_overhead_gb": OS_OVERHEAD_GB,
         "kv_cache_gb": kv_gb,
         "prompt_cache_gb": prompt_cache_gib,
         "drafter_gb": drafter_gb,
-        "runtime_overhead_gb": RUNTIME_OVERHEAD_GB,
+        "scratch_gb": SCRATCH_GB,
+        "startup_gb": STARTUP_GB,
         "reserve_gb": RESERVE_GB,
         "total_gb": total,
     }

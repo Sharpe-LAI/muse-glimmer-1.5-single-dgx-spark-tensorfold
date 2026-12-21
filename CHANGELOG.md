@@ -13,6 +13,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+## [1.0.2] - 2026-12-21
+
+### Changed
+
+- Rebuilt the memory fit check's estimate to mirror the engine's CUDA stream
+  admission: streams fit in the free memory left after the weights, the OS/driver
+  share, the memory reserve, the prompt-cache budget, the drafter, forward
+  scratch, and startup costs. Calibrated against a Spark whose driver reads
+  ~116 GiB free: at the 1M default context about two concurrent streams fit,
+  matching the engine's refusal of higher `--parallel` values ("CUDA memory
+  fits fewer Muse-Glimmer streams than asked").
+- README: the parallel preflight guidance now notes that a ×4 benchmark run
+  needs `CONTEXT` at 512K or less (the 1M default fits about two streams); the
+  `PARALLEL` default note points at the memory fit check.
+
 ## [1.0.1] - 2026-12-21
 
 ### Fixed

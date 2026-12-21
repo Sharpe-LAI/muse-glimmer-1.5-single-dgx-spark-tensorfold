@@ -114,7 +114,7 @@ Select another file explicitly with `MODEL_CONFIG=/path/to/file ./start.sh`.
 | `PORT` | `18300` | HTTP API port. |
 | `SERVED_NAME` | `muse-glimmer-1.5-30b` | Model id advertised by the API. |
 | `CONTEXT` | `1048576` | Prompt+reply window, 1–1048576; lower to save memory. |
-| `PARALLEL` | `1` | Concurrent streams, 1–8; more streams use more memory. |
+| `PARALLEL` | `1` | Concurrent streams, 1–8; the engine admits what fits — about 2 at the 1M default (see [Memory fit check](#memory-fit-check)). |
 | `PROMPT_CACHE_GIB` | `16` | Prompt-cache budget in GiB. |
 | `MAX_TOKENS` | `32768` | Default completion limit; requests may override. |
 | `TEMPERATURE` | `1.0` | Default sampling temperature; `0` is greedy. |
@@ -155,9 +155,14 @@ context × parallel, the report shows how the largest usable context shrinks as 
 It also sweeps the prompt-cache budget (8 GiB and 32 GiB around the 16 GiB default) at a fixed
 context/concurrency, since the KV cache and prompt cache compete for the same memory. The
 recommendation always stays on the default cache budget.
-The estimate separates weights, KV cache, prompt cache, drafter, runtime overhead, and system
-reserve. For this model the KV estimate reflects the hybrid attention layout: 13 full-context
-layers grow with the context, while 39 sliding-window layers hold a bounded 2048-token ring.
+The estimate mirrors the engine's CUDA stream admission: streams fit in the free memory left
+after the weights, the OS/driver share, the memory reserve, the prompt-cache budget, the
+drafter, forward scratch, and startup costs. The KV part reflects the hybrid attention layout:
+13 full-context layers grow with the context, while 39 sliding-window layers hold a bounded
+2048-token ring. On a 128 GB Spark the driver reads about 116 GiB free, so at the 1M default
+context roughly **two concurrent streams** fit — higher `PARALLEL` values are refused by the
+engine with "CUDA memory fits fewer Muse-Glimmer streams than asked". Lower `CONTEXT` (or
+`PROMPT_CACHE_GIB`) for more streams; the fit check shows the tradeoff.
 
 ```bash
 python3 scripts/check_memory.py                 # interactive; offers to write model-config.env
@@ -335,7 +340,9 @@ Decode (Muse Glimmer 1.5 30B · tensorfold DFlash-2 on, Python · temp 1 · thin
 Before benchmarking, the script reads the effective `--parallel` from the `muse-glimmer-tf`
 container (falling back to `PARALLEL` in `model-config.env`/`MODEL_CONFIG`). By default it
 requires that value to equal the **largest requested concurrency**. For the ×1–×4 report, set
-`PARALLEL=4` and restart first; lower levels are valid subsets.
+`PARALLEL=4` and restart first — but at the 1M default context the engine fits only about
+two streams, so a ×4 run needs `CONTEXT` at 512K or less; at the full window, benchmark ×1–×2.
+Lower levels are valid subsets.
 
 ```bash
 python3 tools/benchmark.py --concurrency 1 2 3 4   # fail clearly if unsuitable
