@@ -1,7 +1,10 @@
 # syntax=docker/dockerfile:1
-# Dedicated TensorFold Muse Glimmer CUDA server for one GB10/SM12.1 device.
-# The official Muse Glimmer checkpoint is mounted at runtime; it is not baked
-# into this image.
+# Dedicated TensorFold Muse Glimmer NVFP4 CUDA server for one GB10/SM12.1
+# device. The official NVFP4 checkpoint is mounted at runtime; it is not baked
+# into this image. The engine is upstream TensorFold at the pinned TF_REF plus
+# the vendored MiaAI-Lab GB10 patch series (zig/patches-upstream/, Apache-2.0),
+# which registers the native muse_glimmer_nvfp4 family as the muse_glimmer
+# family.
 ARG BASE_IMAGE=nvcr.io/nvidia/pytorch:26.07-py3
 FROM ${BASE_IMAGE} AS builder
 
@@ -33,9 +36,21 @@ RUN set -eux; \
     git fetch --depth 1 origin "${TF_REF}"; \
     git checkout -q --detach FETCH_HEAD
 
+# Apply the vendored patch series (see zig/patches-upstream/README.md for
+# provenance and license). git apply is atomic per patch; --check first so a
+# stale pin fails the build loudly instead of half-patching.
+COPY zig/patches-upstream/ /opt/tf-patches-upstream/
+RUN set -eux; \
+    cd /tensorfold; \
+    for p in /opt/tf-patches-upstream/*.patch; do \
+      [ -e "$p" ] || continue; \
+      echo "applying $p"; \
+      git apply --check "$p" && git apply "$p"; \
+    done
+
 # The -Dgpu=spark product build is the one stripped tensorfold-native server for
-# a GB10 (SM12.1), with every model family's kernels including muse_glimmer; it
-# installs to <prefix>/native/bin.
+# a GB10 (SM12.1), with every model family's kernels including the patched
+# muse_glimmer_nvfp4 family; it installs to <prefix>/native/bin.
 RUN set -eux; \
     cd /tensorfold; \
     /opt/zig/zig build -Dgpu=spark \

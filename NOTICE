@@ -2,8 +2,20 @@ Third-party notices
 
 TensorFold engine
   https://github.com/ashhart/TensorFold
-  Apache License 2.0. The Docker image includes the upstream LICENSE, NOTICE,
-  THIRD_PARTY_NOTICES.md, and LICENSES directory from the pinned release.
+  Apache License 2.0. Built at commit 7436b454110b83aca95f830a3383b5ad81c149c8
+  plus the vendored patch series below. The Docker image includes the upstream
+  LICENSE, NOTICE, THIRD_PARTY_NOTICES.md, and LICENSES directory from the
+  pinned release.
+
+Muse-Glimmer NVFP4 GB10 patch (vendored)
+  zig/patches-upstream/0001-muse-glimmer-1.5-nvfp4-dflash2-gb10.patch
+  https://github.com/MiaAI-Lab/Muse-Glimmer-1.5-DGX-Spark
+  (taken from commit 85b03b3de0be1b654b8d3e230f13cfd498602576)
+  Copyright 2026 MiaAI-Lab and its contributors. Apache License 2.0 — see
+  zig/patches-upstream/LICENSE. Applied as-is to TensorFold 7436b454; code
+  quoted as diff context remains under TensorFold's authors' license
+  (Apache-2.0). The patch registers the native muse_glimmer_nvfp4 CUDA family
+  as the muse_glimmer family, replacing the stock BF16 family.
 
 Zig toolchain
   https://ziglang.org/
@@ -13,13 +25,13 @@ NVIDIA PyTorch base image
   https://catalog.ngc.nvidia.com/orgs/nvidia/containers/pytorch
   NVIDIA software and container terms apply.
 
-Muse Glimmer 1.5 30B checkpoint
-  https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+Muse Glimmer 1.5 30B NVFP4 checkpoint
+  https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4
   Apache License 2.0. Weights are downloaded separately and are not
   redistributed in this Git repository.
 
-Optional DFlash-2 drafter
-  https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
+Optional W4A16_NVFP4 DFlash-2 drafter
+  https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant
   Apache License 2.0; downloaded only when DRAFTS=dflash2.
 
 Technical references consulted

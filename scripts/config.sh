@@ -33,22 +33,26 @@ if [[ -f "$CONFIG_FILE" ]]; then
 fi
 unset _line _key _value CONFIG_FILE
 
-# Official Muse Glimmer 1.5 checkpoint (BF16). The pin is the snapshot used by
-# the dedicated SM12.1 TensorFold Muse Glimmer backend; override it deliberately.
-MODEL_ID="${MODEL_ID:-meta-models/Muse-Glimmer-1.5-30B}"
-MODEL_REVISION="${MODEL_REVISION:-4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa}"
+# Official Muse Glimmer 1.5 NVFP4 checkpoint (ModelOpt MIXED_PRECISION). The
+# patched engine (zig/patches-upstream/) serves this checkpoint only; override
+# the pin deliberately.
+MODEL_ID="${MODEL_ID:-meta-models/Muse-Glimmer-1.5-30B-NVFP4}"
+MODEL_REVISION="${MODEL_REVISION:-10be8b0abc62ea899ac715f7d9ad29517b203604}"
 
-# The checkpoint has no built-in MTP head. dflash2 (the official DFlash-2
-# drafter) is currently broken on the pinned engine: the drafter's GEMM shapes
-# fail the cuBLASLt heuristic on GB10, so every drafted request ends with
-# CublasFailed. The default is plain decode until a TensorFold update fixes it.
-DRAFTS="${DRAFTS:-0}"
-DRAFTER_ID="${DRAFTER_ID:-meta-models/Muse-Glimmer-1.5-30B-assistant}"
-DRAFTER_REVISION="${DRAFTER_REVISION:-f8417c127ef82fd30337acd210ea2a89c9f9f65c}"
+# dflash2 uses the official W4A16_NVFP4 DFlash-2 drafter (recommended default);
+# the checkpoint has no built-in MTP head. DFlash-2 works with the patched
+# engine (the stock BF16 path's cuBLASLt failure does not apply to it). 0
+# disables speculative drafting.
+DRAFTS="${DRAFTS:-dflash2}"
+DRAFTER_ID="${DRAFTER_ID:-meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant}"
+DRAFTER_REVISION="${DRAFTER_REVISION:-29586efd3008f8df8f0c6fd573ec283e3cd85e43}"
 
-# Docker and the dedicated TensorFold Muse Glimmer CUDA build.
+# Docker and the dedicated TensorFold Muse Glimmer CUDA build: upstream
+# TensorFold at TF_REF plus the vendored MiaAI-Lab GB10 patch series
+# (zig/patches-upstream/, Apache-2.0). The pin is the commit the patch was
+# developed and tested against; it applies cleanly to it.
 TF_REPO="${TF_REPO:-https://github.com/ashhart/TensorFold.git}"
-TF_REF="${TF_REF:-ecdbff1842b6fd1237cd0e6583046819b8b02c03}"
+TF_REF="${TF_REF:-7436b454110b83aca95f830a3383b5ad81c149c8}"
 ZIG_VERSION="${ZIG_VERSION:-0.17.0}"
 ZIG_SHA256="${ZIG_SHA256:-9e8d11661d4ae3bd57702a3832781e23ad151dde5798e16a5ccd503f65234ff8}"
 TF_RELEASE_VERSION="${TF_RELEASE_VERSION:-1.4.7}"
@@ -92,7 +96,7 @@ FOREGROUND="${FOREGROUND:-0}"
 DRY_RUN="${DRY_RUN:-0}"
 PREPARE="${PREPARE:-auto}"
 MEM_CHECK="${MEM_CHECK:-1}"
-MEM_NEED_GIB="${MEM_NEED_GIB:-85}"
+MEM_NEED_GIB="${MEM_NEED_GIB:-45}"
 MIN_FREE_GB="${MIN_FREE_GB:-80}"
 
 repo_cache_dir() {

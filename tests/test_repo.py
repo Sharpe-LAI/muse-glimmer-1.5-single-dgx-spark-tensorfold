@@ -51,7 +51,7 @@ def path_without_docker() -> str:
 def make_complete_model_cache(root: Path, revision: str) -> Path:
     """Create a minimal but valid Hugging Face cache layout under ``root``."""
     cache = root / "hf"
-    repository = cache / "hub/models--meta-models--Muse-Glimmer-1.5-30B"
+    repository = cache / "hub/models--meta-models--Muse-Glimmer-1.5-30B-NVFP4"
     snapshot = repository / "snapshots" / revision
     snapshot.mkdir(parents=True)
     (repository / "blobs").mkdir()
@@ -155,7 +155,7 @@ class RepositoryTests(unittest.TestCase):
             )
             self.assertEqual(
                 result.stdout,
-                "meta-models/Muse-Glimmer-1.5-30B|0|0.0.0.0|18300|1048576|1|16|0",
+                "meta-models/Muse-Glimmer-1.5-30B-NVFP4|dflash2|0.0.0.0|18300|1048576|1|16|0",
             )
 
     def test_hf_token_warning(self) -> None:
@@ -222,16 +222,16 @@ class RepositoryTests(unittest.TestCase):
     def test_offline_bundle_roundtrip(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            revision = "4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa"
-            drafter_revision = "f8417c127ef82fd30337acd210ea2a89c9f9f65c"
+            revision = "10be8b0abc62ea899ac715f7d9ad29517b203604"
+            drafter_revision = "29586efd3008f8df8f0c6fd573ec283e3cd85e43"
             cache = root / "hf"
-            repository = cache / "hub/models--meta-models--Muse-Glimmer-1.5-30B"
+            repository = cache / "hub/models--meta-models--Muse-Glimmer-1.5-30B-NVFP4"
             snapshot = repository / "snapshots" / revision
             snapshot.mkdir(parents=True)
             (repository / "blobs").mkdir()
             (repository / "blobs" / "dummy.blob").write_bytes(b"blob")
             write_model_snapshot_files(snapshot)
-            drafter_repository = cache / "hub/models--meta-models--Muse-Glimmer-1.5-30B-assistant"
+            drafter_repository = cache / "hub/models--meta-models--Muse-Glimmer-1.5-30B-NVFP4-assistant"
             drafter_snapshot = drafter_repository / "snapshots" / drafter_revision
             drafter_snapshot.mkdir(parents=True)
             (drafter_repository / "blobs").mkdir()
@@ -248,11 +248,11 @@ class RepositoryTests(unittest.TestCase):
                     "--hf-cache",
                     str(cache),
                     "--model-id",
-                    "meta-models/Muse-Glimmer-1.5-30B",
+                    "meta-models/Muse-Glimmer-1.5-30B-NVFP4",
                     "--model-revision",
                     revision,
                     "--drafter-id",
-                    "meta-models/Muse-Glimmer-1.5-30B-assistant",
+                    "meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant",
                     "--drafter-revision",
                     drafter_revision,
                     "--drafts",
@@ -260,7 +260,7 @@ class RepositoryTests(unittest.TestCase):
                     "--image",
                     "test-image:latest",
                     "--tf-ref",
-                    "ecdbff1842b6fd1237cd0e6583046819b8b02c03",
+                    "7436b454110b83aca95f830a3383b5ad81c149c8",
                     "--tf-sm",
                     "121",
                     "--image-archive",
@@ -280,7 +280,7 @@ class RepositoryTests(unittest.TestCase):
             self.assertIn("image.tar", names)
             self.assertTrue(any(name.endswith("/model.safetensors.index.json") for name in names))
             self.assertTrue(
-                any("Muse-Glimmer-1.5-30B-assistant" in name and name.endswith("/model.safetensors") for name in names)
+                any("Muse-Glimmer-1.5-30B-NVFP4-assistant" in name and name.endswith("/model.safetensors") for name in names)
             )
 
             bin_dir = root / "bin"
@@ -298,7 +298,7 @@ if args[:2] == ["image", "inspect"]:
         raise SystemExit(1)
     fmt = args[args.index("-f") + 1]
     if "tf.ref" in fmt:
-        print("ecdbff1842b6fd1237cd0e6583046819b8b02c03")
+        print("7436b454110b83aca95f830a3383b5ad81c149c8")
     elif "tf.sm" in fmt:
         print("121")
     raise SystemExit(0)
@@ -343,9 +343,9 @@ raise SystemExit(1)
     def test_offline_bundle_preserves_symlinks(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            revision = "4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa"
+            revision = "10be8b0abc62ea899ac715f7d9ad29517b203604"
             cache = root / "hf"
-            repository = cache / "hub/models--meta-models--Muse-Glimmer-1.5-30B"
+            repository = cache / "hub/models--meta-models--Muse-Glimmer-1.5-30B-NVFP4"
             blobs = repository / "blobs"
             blobs.mkdir(parents=True)
             snapshot = repository / "snapshots" / revision
@@ -375,19 +375,19 @@ raise SystemExit(1)
                     "--hf-cache",
                     str(cache),
                     "--model-id",
-                    "meta-models/Muse-Glimmer-1.5-30B",
+                    "meta-models/Muse-Glimmer-1.5-30B-NVFP4",
                     "--model-revision",
                     revision,
                     "--drafter-id",
-                    "meta-models/Muse-Glimmer-1.5-30B-assistant",
+                    "meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant",
                     "--drafter-revision",
-                    "f8417c127ef82fd30337acd210ea2a89c9f9f65c",
+                    "29586efd3008f8df8f0c6fd573ec283e3cd85e43",
                     "--drafts",
                     "0",
                     "--image",
                     "test-image:latest",
                     "--tf-ref",
-                    "ecdbff1842b6fd1237cd0e6583046819b8b02c03",
+                    "7436b454110b83aca95f830a3383b5ad81c149c8",
                     "--tf-sm",
                     "121",
                     "--image-archive",
@@ -404,7 +404,7 @@ raise SystemExit(1)
             with tarfile.open(bundle, "r:gz") as archive:
                 members = {member.name: member for member in archive.getmembers()}
             prefix = (
-                "hf-cache/hub/models--meta-models--Muse-Glimmer-1.5-30B/snapshots/"
+                "hf-cache/hub/models--meta-models--Muse-Glimmer-1.5-30B-NVFP4/snapshots/"
                 + revision
                 + "/"
             )
@@ -431,7 +431,7 @@ raise SystemExit(1)
             self.assertEqual(extracted.returncode, 0, extracted.stderr)
             extracted_snapshot = (
                 destination
-                / "hf-cache/hub/models--meta-models--Muse-Glimmer-1.5-30B/snapshots"
+                / "hf-cache/hub/models--meta-models--Muse-Glimmer-1.5-30B-NVFP4/snapshots"
                 / revision
             )
             self.assertTrue((extracted_snapshot / "config.json").is_symlink())
@@ -495,9 +495,9 @@ raise SystemExit(1)
     def test_prepare_cache_dir_override(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            revision = "4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa"
+            revision = "10be8b0abc62ea899ac715f7d9ad29517b203604"
             cache = root / "custom-cache"
-            snapshot = cache / "hub/models--meta-models--Muse-Glimmer-1.5-30B/snapshots" / revision
+            snapshot = cache / "hub/models--meta-models--Muse-Glimmer-1.5-30B-NVFP4/snapshots" / revision
             snapshot.mkdir(parents=True)
             write_model_snapshot_files(snapshot)
             env = os.environ.copy()
@@ -528,9 +528,9 @@ raise SystemExit(1)
     def test_prepare_download_interrupt_message(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            revision = "4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa"
+            revision = "10be8b0abc62ea899ac715f7d9ad29517b203604"
             cache = root / "cache"
-            snapshot = cache / "hub/models--meta-models--Muse-Glimmer-1.5-30B/snapshots" / revision
+            snapshot = cache / "hub/models--meta-models--Muse-Glimmer-1.5-30B-NVFP4/snapshots" / revision
             snapshot.mkdir(parents=True)
             bin_dir = root / "bin"
             bin_dir.mkdir()
@@ -568,7 +568,7 @@ raise SystemExit(1)
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             hf_cache = root / "hf-cache"
-            model_repo = hf_cache / "hub/models--meta-models--Muse-Glimmer-1.5-30B"
+            model_repo = hf_cache / "hub/models--meta-models--Muse-Glimmer-1.5-30B-NVFP4"
             other_repo = hf_cache / "hub/models--other--unrelated-model"
             model_repo.mkdir(parents=True)
             other_repo.mkdir(parents=True)
@@ -585,7 +585,7 @@ raise SystemExit(1)
                     "STATE_DIR": str(state_dir),
                     "LOG_DIR": str(log_dir),
                     "MODEL_CONFIG": str(root / "nonexistent.env"),
-                    "MODEL_ID": "meta-models/Muse-Glimmer-1.5-30B",
+                    "MODEL_ID": "meta-models/Muse-Glimmer-1.5-30B-NVFP4",
                     "DRAFTS": "0",
                     "CONTAINER_NAME": "test-uninstall-nonexistent-container",
                     "IMAGE": "test-uninstall-nonexistent-image:latest",
@@ -609,7 +609,7 @@ raise SystemExit(1)
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             hf_cache = root / "hf-cache"
-            model_repo = hf_cache / "hub/models--meta-models--Muse-Glimmer-1.5-30B"
+            model_repo = hf_cache / "hub/models--meta-models--Muse-Glimmer-1.5-30B-NVFP4"
             model_repo.mkdir(parents=True)
             (model_repo / "dummy").write_text("x", encoding="utf-8")
             state_dir = root / "state"
@@ -621,7 +621,7 @@ raise SystemExit(1)
                     "STATE_DIR": str(state_dir),
                     "LOG_DIR": str(root / "logs"),
                     "MODEL_CONFIG": str(root / "nonexistent.env"),
-                    "MODEL_ID": "meta-models/Muse-Glimmer-1.5-30B",
+                    "MODEL_ID": "meta-models/Muse-Glimmer-1.5-30B-NVFP4",
                     "DRAFTS": "0",
                     "CONTAINER_NAME": "test-uninstall-nonexistent-container",
                     "IMAGE": "test-uninstall-nonexistent-image:latest",
@@ -641,10 +641,10 @@ raise SystemExit(1)
             self.assertTrue(state_dir.exists(), "dry run must not remove state")
 
     def test_check_memory_report_marks_and_recommendation(self) -> None:
-        # With a 96 GB target the 1M and 512K contexts must not fit, while the
+        # With a 55 GB target the 1M and 512K contexts must not fit, while the
         # 256K context is the largest that does; it should be recommended.
         result = subprocess.run(
-            [sys.executable, str(ROOT / "scripts/check_memory.py"), "--target-gb", "96", "--no-prompt"],
+            [sys.executable, str(ROOT / "scripts/check_memory.py"), "--target-gb", "55", "--no-prompt"],
             cwd=ROOT,
             capture_output=True,
             text=True,
@@ -673,21 +673,22 @@ raise SystemExit(1)
         # At a target where several concurrency levels fit the same context, the
         # recommendation must pick the lowest concurrency (memory-efficient default).
         result = subprocess.run(
-            [sys.executable, str(ROOT / "scripts/check_memory.py"), "--target-gb", "97", "--no-prompt"],
+            [sys.executable, str(ROOT / "scripts/check_memory.py"), "--target-gb", "62", "--no-prompt"],
             cwd=ROOT,
             capture_output=True,
             text=True,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
-        # 97 GB fits at x1/256K, x2/128K, and x4/64K; the largest fitting context
-        # is 256K, which only fits at x1, so the recommendation must be x1.
-        self.assertIn("Recommended: 256K context, x1", result.stdout)
+        # 62 GB fits 1M only through the 8 GiB cache sweep entry, and only at
+        # x1; 256K fits at x1-x2 and 128K at x1-x4. The largest fitting context
+        # is 1M, which fits only at x1, so the recommendation must be x1.
+        self.assertIn("Recommended: 1M context, x1", result.stdout)
 
     def test_check_memory_sweeps_prompt_cache(self) -> None:
         # The report must vary the prompt-cache budget (8 and 32 GiB) at a fixed
         # context/concurrency, and the 32 GiB cache must not fit at the 1M context.
         result = subprocess.run(
-            [sys.executable, str(ROOT / "scripts/check_memory.py"), "--target-gb", "112", "--no-prompt"],
+            [sys.executable, str(ROOT / "scripts/check_memory.py"), "--target-gb", "78", "--no-prompt"],
             cwd=ROOT,
             capture_output=True,
             text=True,
@@ -703,7 +704,7 @@ raise SystemExit(1)
         with tempfile.TemporaryDirectory() as tmp:
             config_path = Path(tmp) / "model-config.env"
             config_path.write_text(
-                "# my config\nCONTEXT=262144\nPARALLEL=1\nPROMPT_CACHE_GIB=16\nDRAFTS=0\nOTHER=keep\n",
+                "# my config\nCONTEXT=262144\nPARALLEL=1\nPROMPT_CACHE_GIB=16\nDRAFTS=dflash2\nOTHER=keep\n",
                 encoding="utf-8",
             )
             # Only CONTEXT differs from the recommendation; declining leaves it be.
@@ -765,7 +766,7 @@ raise SystemExit(1)
             self.assertIn("CONTEXT=1048576", content)
             self.assertIn("PARALLEL=1", content)
             self.assertIn("PROMPT_CACHE_GIB=16", content)
-            self.assertIn("DRAFTS=0", content)
+            self.assertIn("DRAFTS=dflash2", content)
             self.assertIn("# keep", content)
 
     def test_check_memory_json_output(self) -> None:
@@ -805,7 +806,7 @@ raise SystemExit(1)
             self.assertIn("CONTEXT=", content)
             self.assertIn("PARALLEL=1", content)
             self.assertIn("PROMPT_CACHE_GIB=", content)
-            self.assertIn("DRAFTS=0", content)
+            self.assertIn("DRAFTS=dflash2", content)
 
     def test_check_memory_declines_config_write(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -830,7 +831,7 @@ raise SystemExit(1)
         # image build when Docker is present, instead of refusing outright.
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            revision = "4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa"
+            revision = "10be8b0abc62ea899ac715f7d9ad29517b203604"
             cache = make_complete_model_cache(root, revision)
             bin_dir = root / "bin"
             bin_dir.mkdir()
@@ -884,7 +885,7 @@ raise SystemExit(1)
         # Without Docker the script must fail with a clear, actionable message.
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            revision = "4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa"
+            revision = "10be8b0abc62ea899ac715f7d9ad29517b203604"
             cache = make_complete_model_cache(root, revision)
             env = os.environ.copy()
             env.update(

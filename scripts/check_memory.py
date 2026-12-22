@@ -17,25 +17,26 @@ import re
 import sys
 from pathlib import Path
 
-# Memory model estimates for Muse Glimmer 1.5 30B on TensorFold (GB10 / SM12.1).
-# The estimate mirrors the engine's CUDA stream admission (muse_glimmer
-# cuda_native.zig open): streams fit in the free memory left after the weights,
-# the memory reserve, the prompt-cache budget, the drafter, forward scratch, and
-# startup costs. Calibrated against a Spark whose driver reads ~116 GiB free:
-# at the 1M default context about two concurrent streams fit, which is where
-# the engine refuses higher --parallel values.
-WEIGHTS_GB = 53.0  # resident BF16 text + vision weights (~59.6 GB checkpoint on disk)
+# Memory model estimates for Muse Glimmer 1.5 30B NVFP4 on the patched
+# TensorFold engine (GB10 / SM12.1). The estimate mirrors the engine's CUDA
+# stream admission: streams fit in the free memory left after the weights, the
+# memory reserve, the prompt-cache budget, the drafter, forward scratch, and
+# startup costs. On a 128 GB Spark the driver reads ~116 GiB free; with the
+# FP8 paged KV below, roughly eight 1M-context streams fit (the patched
+# family's published default is PARALLEL=8).
+WEIGHTS_GB = 16.2  # resident NVFP4 target checkpoint (17.4 GB on disk)
 OS_OVERHEAD_GB = 12.0  # driver/OS share of unified memory (128 GB Spark -> ~116 GiB free)
-# KV cache: 52 layers in a [Local, Local, Local, Global] pattern — 39
-# sliding-window layers hold a ring buffer of at most the 2048-token window,
-# 13 full-context layers grow with the context. KV is verbatim BF16 (2 bytes);
-# the engine refuses FP8 KV. Bytes per K or V per token = kv_heads * head_dim * 2.
-KV_LAYERS_FULL = 13
-KV_LAYERS_SLIDING = 39
-KV_SLIDING_WINDOW = 2048
-KV_ROW_BYTES = 2 * 128 * 2
-DRAFTER_GB = {"0": 0.0, "dflash2": 5.2}  # official DFlash-2 assistant drafter (5.5 GB)
-SCRATCH_GB = 0.3  # forward-chunk scratch (prompt_rows = 1024)
+# KV cache (TF_MG_KV_FP8=1, the patched family's default): the 13
+# full-attention layers live in 512-row pages — 272 B per K or V per token
+# (256 B FP8 E4M3 + 16 B per-32-element scales), i.e. 3.45 MiB per page —
+# while the 39 sliding-window layers live in a fixed 12-page ring per stream
+# (124.3 MiB), sized for the 2048-token window plus prompt rows.
+KV_PAGE_ROWS = 512
+KV_PAGE_BYTES = 13 * 2 * KV_PAGE_ROWS * 272  # 3,620,864 B = 3.45 MiB
+KV_RING_PAGES = 12
+KV_RING_BYTES = KV_RING_PAGES * 39 * 2 * KV_PAGE_ROWS * 272  # 130,351,104 B
+DRAFTER_GB = {"0": 0.0, "dflash2": 1.7}  # W4A16_NVFP4 assistant drafter (1.9 GB)
+SCRATCH_GB = 0.3  # forward-chunk scratch
 STARTUP_GB = 3.0  # CUDA graphs, engine buffers, allocator warm-up
 RESERVE_GB = 8.0  # TENSORFOLD_MEMORY_RESERVE_GIB default
 
@@ -47,7 +48,7 @@ DEFAULT_CONFIG_PATH = REPO_ROOT / "model-config.env"
 # room for context. Contexts are swept per parallel level (x1..x4) to expose that
 # tradeoff and show the largest context that still fits at each concurrency.
 _PROMPT_CACHE_GIB = 16.0
-_DRAFTS = "0"
+_DRAFTS = "dflash2"
 _CONTEXTS_BY_PARALLEL = {
     1: (1048576, 524288, 262144, 131072, 65536),
     2: (524288, 262144, 131072),
@@ -72,11 +73,10 @@ CONFIGS_TO_CHECK = [
 
 
 def kv_bytes(context: int) -> int:
-    """Per-stream KV cache bytes: full layers scale with context, sliding
-    layers are capped at the sliding window (ring buffer)."""
-    full = KV_LAYERS_FULL * 2 * context * KV_ROW_BYTES
-    sliding = KV_LAYERS_SLIDING * 2 * min(context, KV_SLIDING_WINDOW) * KV_ROW_BYTES
-    return full + sliding
+    """Per-stream KV cache bytes: full-attention pages scale with context,
+    plus the fixed sliding-window ring and the page-table row."""
+    pages = (context + KV_PAGE_ROWS - 1) // KV_PAGE_ROWS
+    return pages * (KV_PAGE_BYTES + 4) + KV_RING_BYTES + pages * 4
 
 
 def estimate_gb(context: int, parallel: int, prompt_cache_gib: float, drafts: str) -> dict:

@@ -1,23 +1,26 @@
-# Muse Glimmer 1.5 30B on one DGX Spark / GX10 with TensorFold
+# Muse Glimmer 1.5 30B NVFP4 on one DGX Spark / GX10 with TensorFold
 
-Serve the official **Muse Glimmer 1.5** open-weight checkpoint
-(`meta-models/Muse-Glimmer-1.5-30B`) on a single NVIDIA DGX Spark / GX10
+Serve the official **Muse Glimmer 1.5 NVFP4** open-weight checkpoint
+(`meta-models/Muse-Glimmer-1.5-30B-NVFP4`) on a single NVIDIA DGX Spark / GX10
 (GB10, SM12.1, 128 GB unified memory) with the dedicated TensorFold Muse Glimmer
-CUDA server.
+CUDA server: upstream TensorFold at the pinned commit plus the vendored
+[MiaAI-Lab GB10 patch](zig/patches-upstream/README.md) (Apache-2.0), which adds
+the native `muse_glimmer_nvfp4` CUDA family with NVFP4 TMA kernels, FP8 E4M3
+paged KV, and a working W4A16_NVFP4 DFlash-2 drafter.
 
 This repository is an all-in-one recipe: Docker build, Hugging Face download, model
 configuration, start/stop/status scripts, an OpenAI-compatible API, offline bundling, and
 validation. Model weights are downloaded at runtime and are never stored in Git.
 
 > **Compatibility note.** The model card notes that native Muse Glimmer 1.5 support is
-> still landing in upstream engines. This recipe instead uses TensorFold's dedicated
-> `muse_glimmer` CUDA family at the pinned commit below — a community integration, not an
-> official Meta or NVIDIA support statement. The checkpoint has no built-in MTP head. The
-> official DFlash-2 assistant drafter (`meta-models/Muse-Glimmer-1.5-30B-assistant`) is
-> **currently broken on the pinned engine**: the drafter's GEMM shapes fail the cuBLASLt
-> heuristic on GB10, so every drafted request ends with `CublasFailed`. This recipe
-> therefore defaults to plain decode (`DRAFTS=0`); re-enable drafting with `DRAFTS=dflash2`
-> once a TensorFold update fixes it. Muse Glimmer 1.5 is a multimodal model (text, image,
+> still landing in upstream engines. This recipe instead uses TensorFold at the pinned
+> commit below plus the vendored MiaAI-Lab GB10 patch — a community integration, not an
+> official Meta or NVIDIA support statement. The patch registers the native
+> `muse_glimmer_nvfp4` family as the `muse_glimmer` family, **replacing the stock BF16
+> family**, so this recipe serves the NVFP4 checkpoint only. The checkpoint has no built-in
+> MTP head; the W4A16_NVFP4 DFlash-2 assistant drafter
+> (`meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant`) works with the patched engine and
+> is the default (`DRAFTS=dflash2`). Muse Glimmer 1.5 is a multimodal model (text, image,
 > and video input); this recipe serves the text API by default.
 
 ## Contents
@@ -42,7 +45,7 @@ validation. Model weights are downloaded at runtime and are never stored in Git.
 - One DGX Spark / GX10 with GB10 / SM12.1 and 128 GB unified memory.
 - Linux on aarch64, Docker, and the NVIDIA Container Toolkit / runtime.
 - An NVIDIA driver supported by the pinned TensorFold release (R580 or newer).
-- ~80 GB free disk for the checkpoint and drafter, plus space for the Docker image.
+- ~20 GB free disk for the checkpoint and drafter (~18 GiB), plus space for the Docker image.
 - Network access to Hugging Face and the pinned build dependencies on the first run.
 
 ## Quick start
@@ -63,8 +66,8 @@ DRY_RUN=1 ./start.sh
 - The API listens on `0.0.0.0:18300` and is reachable at `http://<spark-address>:18300/v1`
   **when an API key is supplied**. The local health check uses `http://127.0.0.1:18300`.
 - The first build is slow because it compiles the SM12.1 CUDA kernels.
-- The checkpoint is approximately **59.6 GB** on disk, plus **5.5 GB** for the
-  DFlash-2 drafter.
+- The checkpoint is approximately **17.4 GB** on disk (16.2 GiB NVFP4 target),
+  plus **1.9 GB** for the DFlash-2 drafter.
 
 ## Uninstall
 
@@ -78,7 +81,7 @@ this recipe — **other Hugging Face models in the same cache are never removed*
 ./uninstall.sh --yes        # skip the confirmation prompt
 ```
 
-Options: `--keep-weights` keeps the ~65 GB download (model plus drafter) for a later
+Options: `--keep-weights` keeps the ~18 GiB download (model plus drafter) for a later
 reinstall; `--keep-image` keeps the Docker image. The CUDA kernel cache and any offline
 bundle files/directories are left in place; the script prints their locations for optional
 manual cleanup.
@@ -106,16 +109,16 @@ Select another file explicitly with `MODEL_CONFIG=/path/to/file ./start.sh`.
 
 | Setting | Default | Notes |
 |---|---|---|
-| `MODEL_ID` | `meta-models/Muse-Glimmer-1.5-30B` | Official Muse Glimmer 1.5 checkpoint (BF16). |
-| `MODEL_REVISION` | `4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa` | Pinned snapshot; empty follows cached `main`. |
-| `DRAFTS` | `0` | `0` plain decode (default — DFlash-2 drafting is broken on the pinned engine) · `dflash2` official DFlash-2 drafter. No built-in MTP head. |
-| `DRAFTER_ID` | `meta-models/Muse-Glimmer-1.5-30B-assistant` | Only used with `DRAFTS=dflash2`. |
-| `DRAFTER_REVISION` | `f8417c127ef82fd30337acd210ea2a89c9f9f65c` | Pinned DFlash-2 assistant snapshot. |
+| `MODEL_ID` | `meta-models/Muse-Glimmer-1.5-30B-NVFP4` | Official Muse Glimmer 1.5 NVFP4 checkpoint (the patched engine serves this one only). |
+| `MODEL_REVISION` | `10be8b0abc62ea899ac715f7d9ad29517b203604` | Pinned snapshot; empty follows cached `main`. |
+| `DRAFTS` | `dflash2` | `dflash2` W4A16_NVFP4 DFlash-2 drafter (default — works with the patch) · `0` plain decode. No built-in MTP head. |
+| `DRAFTER_ID` | `meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant` | Only used with `DRAFTS=dflash2`. |
+| `DRAFTER_REVISION` | `29586efd3008f8df8f0c6fd573ec283e3cd85e43` | Pinned DFlash-2 assistant snapshot. |
 | `HOST` | `0.0.0.0` | Non-loopback bind requires an API key; use `127.0.0.1` for local-only. |
 | `PORT` | `18300` | HTTP API port. |
 | `SERVED_NAME` | `muse-glimmer-1.5-30b` | Model id advertised by the API. |
 | `CONTEXT` | `1048576` | Prompt+reply window, 1–1048576; lower to save memory. |
-| `PARALLEL` | `1` | Concurrent streams, 1–8; the engine admits what fits — about 2 at the 1M default (see [Memory fit check](#memory-fit-check)). |
+| `PARALLEL` | `1` | Concurrent streams, 1–8; the engine admits what fits — roughly eight 1M-context streams on a 128 GB Spark (see [Memory fit check](#memory-fit-check)). |
 | `PROMPT_CACHE_GIB` | `16` | Prompt-cache budget in GiB. |
 | `MAX_TOKENS` | `32768` | Default completion limit; requests may override. |
 | `TEMPERATURE` | `1.0` | Default sampling temperature; `0` is greedy. |
@@ -133,14 +136,14 @@ Select another file explicitly with `MODEL_CONFIG=/path/to/file ./start.sh`.
 | `DRY_RUN` | `0` | `1` prints the Docker command only. |
 | `PREPARE` | `auto` | `0` skips preparation; otherwise runs it. |
 | `MEM_CHECK` | `1` | `1` runs the host memory preflight. |
-| `MEM_NEED_GIB` | `85` | Estimated host memory needed by the preflight. |
+| `MEM_NEED_GIB` | `45` | Estimated host memory needed by the preflight. |
 | `HF_CACHE` | `$HOME/.cache/huggingface` | HF cache mounted read-only into the container. |
 | `KERNEL_CACHE` | `$HOME/.cache/tensorfold-muse-glimmer` | CUDA kernel cache mounted at `/cache`. |
 | `STATE_DIR` | `$HOME/.local/state/muse-glimmer-tf` | Locks, generated key, runtime state. |
 | `LOG_DIR` | `$HOME/.cache/tensorfold-muse-glimmer/logs` | Archived container logs. |
 | `CONTAINER_NAME` | `muse-glimmer-tf` | Docker container name. |
-| `IMAGE` | `tensorfold-muse-glimmer:main-ecdbff1-sm121` | Docker image name; leave unchanged. |
-| `TF_REF` / `TF_SM` | `ecdbff18…` / `121` | Pinned TensorFold commit and CUDA arch. |
+| `IMAGE` | `tensorfold-muse-glimmer:main-7436b45-sm121` | Docker image name; leave unchanged. |
+| `TF_REF` / `TF_SM` | `7436b454…` / `121` | Pinned TensorFold commit (plus the vendored patch) and CUDA arch. |
 | `BASE_IMAGE` | `nvcr.io/nvidia/pytorch:26.07-py3` | NVIDIA base image for the build. |
 
 The full window plus one stream is the requested default. If the Spark runs out of memory,
@@ -158,12 +161,13 @@ context/concurrency, since the KV cache and prompt cache compete for the same me
 recommendation always stays on the default cache budget.
 The estimate mirrors the engine's CUDA stream admission: streams fit in the free memory left
 after the weights, the OS/driver share, the memory reserve, the prompt-cache budget, the
-drafter, forward scratch, and startup costs. The KV part reflects the hybrid attention layout:
-13 full-context layers grow with the context, while 39 sliding-window layers hold a bounded
-2048-token ring. On a 128 GB Spark the driver reads about 116 GiB free, so at the 1M default
-context roughly **two concurrent streams** fit — higher `PARALLEL` values are refused by the
-engine with "CUDA memory fits fewer Muse-Glimmer streams than asked". Lower `CONTEXT` (or
-`PROMPT_CACHE_GIB`) for more streams; the fit check shows the tradeoff.
+drafter, forward scratch, and startup costs. The KV part reflects the patched family's FP8
+E4M3 paged KV: the 13 full-attention layers live in 512-row pages (3.45 MiB per page), while
+the 39 sliding-window layers live in a fixed 12-page ring per stream (124.3 MiB). On a 128 GB
+Spark the driver reads about 116 GiB free, so at the 1M default context roughly **eight
+concurrent streams** fit — higher `PARALLEL` values are refused by the engine with "CUDA
+memory fits fewer Muse-Glimmer streams than asked". Lower `CONTEXT` (or `PROMPT_CACHE_GIB`)
+for more streams; the fit check shows the tradeoff.
 
 ```bash
 python3 scripts/check_memory.py                 # interactive; offers to write model-config.env
@@ -191,7 +195,7 @@ values win:
 ./start.sh restart --context 262144
 ./start.sh restart --parallel 2 --prompt-cache-gib 8
 DRAFTS=0 ./start.sh restart                 # disable speculative drafting
-DRAFTS=dflash2 ./start.sh restart           # official DFlash-2 drafter (currently broken on the pinned engine)
+DRAFTS=dflash2 ./start.sh restart           # W4A16_NVFP4 DFlash-2 drafter (default)
 FOREGROUND=1 ./start.sh                     # follow logs in the foreground
 DRY_RUN=1 ./start.sh --context 65536        # print the Docker command only
 ```
@@ -233,10 +237,11 @@ scripts/prepare.sh --cache-dir /path/to/cache   # use a non-default HF cache
 ```
 
 The Dockerfile uses `nvcr.io/nvidia/pytorch:26.07-py3` and builds `tensorfold-native`
-from TensorFold commit `ecdbff1842b6fd1237cd0e6583046819b8b02c03` with Zig 0.17.0 and
-`nvcc` for SM12.1 (`-Dgpu=spark`, the one-server product build for a GB10). The grammar
-library and notices come from the SHA-256-verified official TensorFold v1.4.7
-linux-aarch64 release. The image contains no model weights.
+from TensorFold commit `7436b454110b83aca95f830a3383b5ad81c149c8` **plus the vendored
+MiaAI-Lab GB10 patch series** (`zig/patches-upstream/`, applied with `git apply` after
+checkout) with Zig 0.17.0 and `nvcc` for SM12.1 (`-Dgpu=spark`, the one-server product
+build for a GB10). The grammar library and notices come from the SHA-256-verified official
+TensorFold v1.4.7 linux-aarch64 release. The image contains no model weights.
 
 If no Hugging Face token is configured, `prepare.sh` warns before downloading. For faster
 or less rate-limited downloads:
@@ -328,7 +333,7 @@ Decode (Muse Glimmer 1.5 30B · tensorfold DFlash-2 on, Python · temp 1 · thin
 ```
 
 - `--drafts on|off|both` selects TensorFold DFlash-2 modes (the server must run with
-  `--drafter` for `on`). With the default plain-decode server, benchmark with `--drafts off`.
+  `--drafter` for `on`; the default server runs with `DRAFTS=dflash2`).
 - `--workloads prose python` selects decode workloads (default both). The Python workload is
   a substantial TTL-cache implementation task with tests, typing, persistence, concurrency,
   and enough detail to generate a long completion.
@@ -341,9 +346,8 @@ Decode (Muse Glimmer 1.5 30B · tensorfold DFlash-2 on, Python · temp 1 · thin
 Before benchmarking, the script reads the effective `--parallel` from the `muse-glimmer-tf`
 container (falling back to `PARALLEL` in `model-config.env`/`MODEL_CONFIG`). By default it
 requires that value to equal the **largest requested concurrency**. For the ×1–×4 report, set
-`PARALLEL=4` and restart first — but at the 1M default context the engine fits only about
-two streams, so a ×4 run needs `CONTEXT` at 512K or less; at the full window, benchmark ×1–×2.
-Lower levels are valid subsets.
+`PARALLEL=4` and restart first — at the 1M default context the engine fits roughly eight
+streams, so ×4 is fine at the full window. Lower levels are valid subsets.
 
 ```bash
 python3 tools/benchmark.py --concurrency 1 2 3 4   # fail clearly if unsuitable
@@ -397,9 +401,12 @@ pass it with `--api-key` or export `TENSORFOLD_API_KEY` first.
 
 ## Measured results
 
-No benchmark tables yet for this model. Start the server on the target Spark and run
-`python3 tools/benchmark.py`; paste the Markdown report here. The tooling, measurement
-notes, and report format are documented under [Benchmarking](#benchmarking).
+No benchmark tables yet for this recipe's configuration. Start the server on the target
+Spark and run `python3 tools/benchmark.py`; paste the Markdown report here. The tooling,
+measurement notes, and report format are documented under
+[Benchmarking](#benchmarking). For published reference numbers on the same
+NVFP4 + DFlash-2 configuration (measured by MiaAI-Lab on a DGX Spark), see their
+[repository](https://github.com/MiaAI-Lab/Muse-Glimmer-1.5-DGX-Spark).
 
 ## Validation
 
@@ -440,9 +447,11 @@ docker logs -f muse-glimmer-tf
 - **Server exits during loading:** inspect the last 40 log lines and available memory.
 - **Port already in use:** choose another `PORT` or stop the other service.
 - **API authentication fails:** check `TENSORFOLD_API_KEY` and the generated `API_KEY_FILE`.
-- **DFlash-2 drafting fails (`CublasFailed`, `cublasLtMatmulAlgoGetHeuristic`):** known on
-  the pinned engine — the drafter's GEMM shapes fail the cuBLASLt heuristic on GB10. Keep
-  `DRAFTS=0` (the default) until a TensorFold update fixes it.
+- **DFlash-2 drafting fails:** the patched engine serves the NVFP4 checkpoint with a
+  working W4A16_NVFP4 drafter. If a drafted request still fails, check that the image was
+  built from the pinned `TF_REF` **with the patch applied** (the build log prints
+  `applying …patch`), and that `DRAFTER_ID`/`DRAFTER_REVISION` match the NVFP4 assistant.
+  Fall back to `DRAFTS=0` for plain decode if needed.
 
 ## Versioning
 
@@ -454,9 +463,11 @@ are recorded in [`CHANGELOG.md`](CHANGELOG.md) using the
 ## Licenses
 
 The recipe code is provided under the MIT license in `LICENSE`. TensorFold is Apache-2.0; its
-license, notices, and third-party notices are copied into the image. The NVIDIA base image and
-its software remain under NVIDIA's terms.
+license, notices, and third-party notices are copied into the image. The vendored
+[MiaAI-Lab GB10 patch](zig/patches-upstream/README.md) is **Apache-2.0** (Copyright 2026
+MiaAI-Lab; license text in `zig/patches-upstream/LICENSE`), applied as-is. The NVIDIA base
+image and its software remain under NVIDIA's terms.
 
-The official model and the optional DFlash-2 drafter are **Apache-2.0** (the model repository
-also ships a usage policy). Review the license before use. See `NOTICE` and `CREDITS.md` for
-source links.
+The official NVFP4 model and the optional W4A16_NVFP4 DFlash-2 drafter are **Apache-2.0**
+(the model repositories also ship a usage policy). Review the license before use. See
+`NOTICE` and `CREDITS.md` for source links.

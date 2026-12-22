@@ -13,6 +13,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+## [1.1.0] - 2026-12-22
+
+### Changed
+
+- **Switched to the NVFP4 checkpoint and adopted the MiaAI-Lab GB10 patch.**
+  The recipe now serves `meta-models/Muse-Glimmer-1.5-30B-NVFP4` (16.2 GiB)
+  with its W4A16_NVFP4 DFlash-2 assistant drafter (1.7 GiB) on TensorFold
+  `7436b454` plus the vendored
+  `zig/patches-upstream/0001-muse-glimmer-1.5-nvfp4-dflash2-gb10.patch`
+  (Apache-2.0, Copyright 2026 MiaAI-Lab, from
+  https://github.com/MiaAI-Lab/Muse-Glimmer-1.5-DGX-Spark, applied as-is; see
+  `zig/patches-upstream/README.md` and `NOTICE`). The patch registers the
+  native `muse_glimmer_nvfp4` CUDA family as the `muse_glimmer` family, so
+  this recipe now serves the NVFP4 checkpoint only — the stock BF16 family is
+  replaced in the engine registry.
+- `DRAFTS` defaults to `dflash2` again: DFlash-2 speculative decoding works
+  with the patched engine (the stock BF16 path's cuBLASLt drafter failure does
+  not apply to it).
+- Memory fit check rebuilt for the NVFP4 + FP8 E4M3 paged KV model (3.45 MiB
+  pages over the 13 full-attention layers + fixed 12-page sliding-window
+  rings): ~7.0 GiB per stream at 1M context instead of 13.1 GiB; roughly eight
+  1M-context streams fit on a 128 GB Spark.
+- `MEM_NEED_GIB` default lowered to 45 for the smaller checkpoint.
+- Image tag is now `tensorfold-muse-glimmer:main-7436b45-sm121`; `./start.sh`
+  rebuilds it. The Dockerfile applies the vendored patch series after checkout.
+
 ## [1.0.3] - 2026-12-22
 
 ### Changed
